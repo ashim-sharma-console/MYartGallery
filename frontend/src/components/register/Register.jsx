@@ -51,10 +51,10 @@ const Register = () => {
     try {
         setLoading(true)
       const res = await axios.post(`http://localhost:8000/api/v1/user/register`, formData, {
-        headers: {
-          "Content-Type": "application/json"
-        }
+        
       })
+
+
       if(res.data.success){
         toast.success(res.data.message);
         navigate('/verify');

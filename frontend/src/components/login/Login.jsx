@@ -35,17 +35,18 @@ const Login = () => {
     try {
       
       const res = await axios.post(`http://localhost:8000/api/v1/user/login`, formData, {
-        headers: {
-          'Content-Type': 'application/json'
-        }
+        
       })
       if (res.data.success) {
-        dispatch(setUser(res.data.user));
-
-        // ✅ ADD THESE
-        // localStorage.setItem('user', JSON.stringify(res.data.user));
-        navigate('/');
+        
+        
         localStorage.setItem('accessToken', res.data.accessToken);
+       
+        localStorage.setItem('user', JSON.stringify(res.data.user));
+        
+        dispatch(setUser(res.data.user));
+       
+        navigate('/');
 
         toast.success(res.data.message);
         

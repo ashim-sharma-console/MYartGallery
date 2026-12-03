@@ -14,6 +14,7 @@ const Navbar = () => {
 const {user}=useSelector(store=>store.user)
 
   const [open, setOpen] = useState(false);
+  const {cart}=useSelector(store=>store.product)
   const accessToken = localStorage.getItem('accessToken')
   const navigate = useNavigate()
   const dispatch=useDispatch()
@@ -59,6 +60,9 @@ const {user}=useSelector(store=>store.user)
             <li><Link className="hover:text-yellow-300 duration-200" to="/">Home</Link></li>
             <li><Link className="hover:text-yellow-300 duration-200" to="/about">About</Link></li>
             <li><Link className="hover:text-yellow-300 duration-200" to="/contact">Contact</Link></li>
+            <li><Link className="hover:text-yellow-300 duration-200" to="/product">Product</Link></li>
+
+          
 
           {!user && (<>
           
@@ -68,7 +72,7 @@ const {user}=useSelector(store=>store.user)
 
             <li>
               <Link
-                to="/profile"
+                to={`/profile/${user?._id}`}
                 className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 transition"
               >
                 <CgProfile />
@@ -82,12 +86,12 @@ const {user}=useSelector(store=>store.user)
 
             {/* Cart */}
             <Link
-              to="/cart"
+              to="/Cart"
               className="relative bg-white text-purple-600 p-2 rounded-full hover:scale-110 duration-200"
             >
               <RiLuggageCartFill className="text-xl" />
               <span className="bg-pink-500 text-white rounded-full absolute -right-2 -top-2 px-1 text-xs">
-                0
+                {cart?.items?.length ||0}
               </span>
             </Link>
 

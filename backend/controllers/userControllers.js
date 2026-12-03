@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken"
 import { verifyEmail } from "../emailVerify/verifyEmail.js";
 import { Session } from "../models/sessionModel.js";
 import { sendOTPMail } from "../emailVerify/sendOTPMail.js";
+import cloudinary from "../utils/cloudinary.js";
 
 
 //register:=
@@ -189,6 +190,14 @@ export const login = async (req, res) => {
         const accessToken = jwt.sign({ id: exisitingUser._id }, process.env.SECRET_KEY, { expiresIn: "1d" })
         const refreshToken = jwt.sign({ id: exisitingUser._id }, process.env.SECRET_KEY, { expiresIn: "30d" })
 
+
+        // ✅ COOKIE SET
+        res.cookie("token", accessToken, {
+            httpOnly: true,
+            secure: false, // production এ true
+            sameSite: "lax",
+        });
+
         exisitingUser.isLoggedIn = true
         await exisitingUser.save()
 
@@ -210,17 +219,17 @@ export const login = async (req, res) => {
             refreshToken
         })
 
-        } catch (error) {
-            return res.status(500).json({
-                success: false,
-                message: error.message
-            })
-        }
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        })
     }
+}
 
 
 //logOut:=
-export const logout=async(req,res)=>{
+export const logout = async (req, res) => {
     try {
         const userId = req.id
 
@@ -240,7 +249,7 @@ export const logout=async(req,res)=>{
 
 
 //forgotPassword:=
-export const forgotPassword=async(req,res)=>{
+export const forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
         const user = await User.findOne({ email });
@@ -380,5 +389,112 @@ export const allUser = async (_, res) => {
             success: false,
             message: error.message
         })
+    }
+}
+
+
+//updateUser:=
+export const updateUser = async (req, res) => {
+    try {
+        
+        // console.log("========== UPDATE USER ==========");
+        // console.log("REQ BODY:", req.body);
+        // console.log("REQ FILE:", req.file);
+        // console.log("REQ USER:", req.user);
+        
+        const userIdToUpdate = req.params.id
+        const loggedInUser = req.user
+        const { firstName, lastName, address, city, zipCode, phoneNo, role } = req.body
+
+        if (loggedInUser._id.toString() !== userIdToUpdate && loggedInUser.role !== 'admin') {
+            return res.status(403).json({
+                success: false,
+                message: "You are not allowed to update this profile"
+            })
+        }
+
+        let user = await User.findById(userIdToUpdate)
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            })
+        }
+        let profilePicUrl =
+            user.profilePic === "null" ? null : user.profilePic;
+
+        let profilePicPublicId =
+            user.profilePicPublicId === "null"
+                ? null
+                : user.profilePicPublicId;
+
+        //if new file uploaded :=
+        if (req.file) {
+    // console.log("===== CLOUDINARY UPLOAD START =====");
+    // console.log("File name:", req.file.originalname);
+    // console.log("File size:", req.file.size);
+    // console.log("File type:", req.file.mimetype);
+
+    if (profilePicPublicId) {
+        console.log("Deleting old image:", profilePicPublicId);
+
+        await cloudinary.uploader.destroy(profilePicPublicId);
+
+        console.log("Old image deleted");
+    }
+
+    const uploadResult = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+            {
+                folder: "profiles"
+            },
+            (error, result) => {
+                if (error) {
+                    console.error("===== CLOUDINARY UPLOAD ERROR =====");
+                    console.error(error);
+                    return reject(error);
+                }
+
+                console.log("===== CLOUDINARY UPLOAD SUCCESS =====");
+                console.log(result);
+
+                resolve(result);
+            }
+        );
+
+        stream.end(req.file.buffer);
+    });
+
+    profilePicUrl = uploadResult.secure_url;
+    profilePicPublicId = uploadResult.public_id;
+
+    // console.log("PROFILE URL:", profilePicUrl);
+    // console.log("PUBLIC ID:", profilePicPublicId);
+}
+        //update fields
+        user.firstName = firstName || user.firstName
+        user.lastName = lastName || user.lastName
+        user.address = address || user.address
+        user.city = city || user.city
+        user.zipCode = zipCode || user.zipCode
+        user.phoneNo = phoneNo || user.phoneNo
+        user.role = role || user.role
+        user.profilePic = profilePicUrl
+        user.profilePicPublicId = profilePicPublicId
+
+        const updatedUser = await user.save()
+        return res.status(200).json({
+            success: true,
+            message: "Profile Updated successfully",
+            user: updatedUser
+        })
+
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        })
+
     }
 }

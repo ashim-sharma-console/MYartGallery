@@ -1,73 +1,138 @@
 import React from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useState } from "react";
 import profile from "../../assets/profile.jpg";
-
-
-
+import { useParams } from "react-router-dom";
+import { CgProfile } from "react-icons/cg";
+import profileIcon from '../../assets/profileIcon.png'
+import { toast } from "react-toastify";
+import axios from "axios";
+import { setUser } from "../../reudx/userSlice";
 
 const Profile = () => {
-    const { user } = useSelector((state) => state.user);
+
+
+    const { user } = useSelector((store) => store.user);
+    const params = useParams()
+    const userId = params.userId
+    console.log(userId)
+    // const userId = user?._id; 
+
 
     const [editMode, setEditMode] = useState(false)
 
-    const [formData, setFormData] = useState({
+    const [updateUser, setUpdateUser] = useState({
         firstName: user?.firstName || "",
         lastName: user?.lastName || "",
+        email: user?.email || "",
+        password: "",
         phoneNo: user?.phoneNo || "",
-        city: user?.address?.city || "",
-        zipCode: user?.address?.zipCode || "",
+        address: user?.address || "",
+        city: user?.city || "",
+        zipCode: user?.zipCode || "",
+        profilePic: user?.profilePic || "",
+        role: user?.role || ""
     });
 
-//update save:-
 
-//     const handleUpdate = async () => {
-//   try {
-//     const token = localStorage.getItem("accessToken");
+    const [file, setFile] = useState(null)
 
-//     const res = await axios.put(
-//       "http://localhost:5000/api/v1/user/update",
-//       formData,
-//       {
-//         headers: {
-//           Authorization: `Bearer ${token}`
-//         }
-//       }
-//     );
+    const dispatch = useDispatch()
 
-//     if (res.data.success) {
-//       dispatch(setUser(res.data.user));
-//       localStorage.setItem("user", JSON.stringify(res.data.user));
-//       toast.success("Profile updated");
+    const handelChange = (e) => {
+        setUpdateUser({ ...updateUser, [e.target.name]: e.target.value })
+    }
 
-//       setEditMode(false);
-//     }
-//   } catch (error) {
-//     console.log(error);
-//     toast.error("Update failed");
-//   }
-// };
+    const handelFileChange = (e) => {
+        const selectedFile = e.target.files[0]
+        setFile(selectedFile)
+        setUpdateUser({ ...updateUser, profilePic: URL.createObjectURL(selectedFile) }) //preview only
+    }
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!userId) {
+            console.log("User এখনও load হয়নি ❌");
+            return;
+        }
+
+        const accessToken = localStorage.getItem("accessToken");
+        
+
+        try {
+            const formData = new FormData();
+
+            formData.append("firstName", updateUser.firstName);
+            formData.append("lastName", updateUser.lastName);
+            // formData.append("email", updateUser.email);
+            formData.append("phoneNo", updateUser.phoneNo);
+            formData.append("address", updateUser.address);
+            formData.append("city", updateUser.city);
+            formData.append("zipCode", updateUser.zipCode);
+            formData.append("role", updateUser.role);
+
+            if (file) {
+                formData.append("file", file);
+            }
+
+
+            const res = await axios.put(
+                `http://localhost:8000/api/v1/user/update/${userId}`,
+                formData,
+                {
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                    },
+                    withCredentials: true, // optional but good
+                }
+            );
+
+
+            if (res.data.success) {
+                const updatedUser = res.data.user;
+
+                // Redux update
+                dispatch(setUser(updatedUser));
+
+                // localStorage update
+                localStorage.setItem(
+                    "user",
+                    JSON.stringify(updatedUser)
+                );
+                toast.success(res.data.message);
+               
+            }
+
+        } catch (error) {
+            console.log(error);
+            toast.error("Failed to update Profile");
+        }
+    };
+
     return (
         <div style={{ backgroundImage: `url(${profile})` }}
-              className="min-h-screen bg-cover bg-center flex items-center justify-center px-4">
+            className="min-h-screen bg-cover bg-center flex items-center justify-center px-4">
             <div className="w-full max-w-4xl bg-white/20 backdrop-blur-md rounded-2xl shadow-lg p-6">
 
                 {/* Header */}
-                <div className="flex items-center gap-6 border-b pb-6">
+                <div className="flex items-center gap-1 border-b pb-6">
                     <img
-                        src={user?.profilePic || "https://via.placeholder.com/100"}
+                        src={updateUser?.profilePic || profileIcon}
                         alt="profile"
-                        className="w-24 h-24 rounded-full object-cover border-4 border-blue-500"
+                        className="w-28 h-28 rounded-full object-cover border-4 border-blue-500"
+                       
                     />
-                    <div>
-                        <h2 className="text-2xl font-bold text-gray-800 dark:text-white">
-                            {user?.firstName} {user?.lastName}
-                        </h2>
-                        <p className="text-gray-500">{user?.email}</p>
-                        <span className="inline-block mt-2 px-3 py-1 text-sm bg-blue-100 text-blue-600 rounded-full">
-                            {user?.role}
-                        </span>
-                    </div>
+
+                    <label className="cursor-pointer flex items-center gap-2 bg-pink-50 text-black px-6 py-2 rounded-xl hover:bg-pink-100 transition">
+                        <span>Upload Image</span>
+                        <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handelFileChange}
+                        />
+                    </label>
                 </div>
 
                 {/* Info Section */}
@@ -78,9 +143,12 @@ const Profile = () => {
                         <label className="font-bold ">First Name</label>
                         <input
                             type="text"
-                            value={user?.firstName}
+                            name="firstName"
+                            placeholder="Enter Youer Name"
+                            value={updateUser.firstName}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            onChange={handelChange}
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-green-800 outline-none"
                         />
                     </div>
 
@@ -89,9 +157,12 @@ const Profile = () => {
                         <label className="font-bold ">Last Name</label>
                         <input
                             type="text"
-                            value={user?.lastName}
+                            name="lastName"
+                            placeholder="Enter Your Last Name"
+                            value={updateUser.lastName}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800 outline-none"
                         />
                     </div>
 
@@ -100,9 +171,12 @@ const Profile = () => {
                         <label className="font-bold ">Email</label>
                         <input
                             type="email"
-                            value={user?.email}
+                            name="email"
+                            placeholder="Enter Your Email"
+                            value={updateUser.email}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800 outline-none"
                         />
                     </div>
 
@@ -111,9 +185,12 @@ const Profile = () => {
                         <label className="font-bold ">Password</label>
                         <input
                             type="password"
-                            value="********"
+                            name="password"
+                            placeholder="Enter Your Password"
+                            value={updateUser.password}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800 outline-none"
                         />
                     </div>
 
@@ -122,9 +199,12 @@ const Profile = () => {
                         <label className="font-bold ">Phone</label>
                         <input
                             type="text"
-                            value={user?.phoneNo}
+                            name="phoneNo"
+                            placeholder="Enter Your PhNo."
+                            value={updateUser.phoneNo}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800 outline-none"
                         />
                     </div>
 
@@ -133,9 +213,12 @@ const Profile = () => {
                         <label className="font-bold ">City</label>
                         <input
                             type="text"
-                            value={user?.address?.city}
+                            name="city"
+                            placeholder="Enter Your City"
+                            value={updateUser.city}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800 outline-none"
                         />
                     </div>
 
@@ -144,9 +227,12 @@ const Profile = () => {
                         <label className="font-bold ">Zip Code</label>
                         <input
                             type="text"
-                            value={user?.address?.zipCode}
+                            name="zipCode"
+                            placeholder="Enter Your ZipCode"
+                            value={updateUser.zipCode}
+                            onChange={handelChange}
                             disabled={!editMode}
-                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-white outline-none"
+                            className="w-full mt-1 p-2 rounded-lg bg-gray-100 dark:bg-gray-700  text-green-800e outline-none"
                         />
                     </div>
 
@@ -154,13 +240,13 @@ const Profile = () => {
 
                 {/* Button */}
                 <div className="mt-8 flex justify-end">
-                    <button onClick={() => setEditMode(!editMode)} className="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition">
+                    <button onClick={() => setEditMode(!editMode)} className="px-6 py-2 bg-blue-500 hover:bg-blue-600  text-green-800 rounded-lg transition">
                         {editMode ? "Cancel" : "Edit Profile"}
                     </button>
                 </div>
                 {editMode && (
                     <button
-                        // onClick={handleUpdate}
+                        onClick={handleSubmit}
                         className="ml-3 px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg"
                     >
                         Save
